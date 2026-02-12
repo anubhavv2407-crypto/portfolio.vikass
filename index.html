@@ -1,0 +1,814 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useScroll, useTransform, useSpring, useInView, AnimatePresence, useMotionValue } from 'framer-motion';
+import { Play, Instagram, Youtube, Twitter, ArrowUpRight, Star, Plus, Minus, Asterisk } from 'lucide-react';
+
+/* PREMIUM UPGRADE V13 (REVIEWS REVERTED & ABOUT SECTION REFINED):
+  - Client Reviews reverted to the smooth, normal marquee slider.
+  - "About" section image updated with the provided link.
+  - Removed tilt/rotate effect and the 5M+ badge from the About image.
+  - "HELLO" background text made extremely smooth with edge-fading (CSS mask) and scroll-linked opacity.
+*/
+
+const premiumEase = [0.16, 1, 0.3, 1]; 
+const cinematicEase = [0.76, 0, 0.24, 1];
+
+// --- Ramit Components (Utility Components) ---
+
+const Preloader = () => {
+  return (
+    <motion.div 
+      initial={{ y: 0 }}
+      animate={{ y: "-100%" }}
+      transition={{ duration: 1.2, ease: cinematicEase, delay: 1 }}
+      className="fixed inset-0 z-[200] bg-[#0a0a0a] flex items-center justify-center pointer-events-none"
+    >
+      <div className="overflow-hidden flex gap-1">
+        {"VIKAS.".split("").map((char, i) => (
+          <motion.div 
+            key={i}
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.8, ease: premiumEase, delay: i * 0.05 }}
+            className="text-[#ea580c] font-heading text-6xl md:text-8xl tracking-widest uppercase"
+          >
+            {char}
+          </motion.div>
+        ))}
+      </div>
+    </motion.div>
+  );
+};
+
+const NoiseOverlay = () => (
+  <div 
+    className="fixed inset-0 z-50 pointer-events-none opacity-[0.03] mix-blend-screen"
+    style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")` }}
+  />
+);
+
+const CustomCursor = () => {
+  const cursorX = useMotionValue(-100);
+  const cursorY = useMotionValue(-100);
+  
+  const springConfig = { damping: 30, stiffness: 700, mass: 0.5 };
+  const cursorXSpring = useSpring(cursorX, springConfig);
+  const cursorYSpring = useSpring(cursorY, springConfig);
+
+  const [isHovering, setIsHovering] = useState(false);
+
+  useEffect(() => {
+    const updateMousePosition = (e) => {
+      cursorX.set(e.clientX);
+      cursorY.set(e.clientY);
+    };
+    const handleMouseOver = (e) => {
+      if (e.target.tagName.toLowerCase() === 'a' || e.target.tagName.toLowerCase() === 'button' || e.target.closest('.hover-trigger')) {
+        setIsHovering(true);
+      } else {
+        setIsHovering(false);
+      }
+    };
+
+    window.addEventListener('mousemove', updateMousePosition);
+    window.addEventListener('mouseover', handleMouseOver);
+
+    return () => {
+      window.removeEventListener('mousemove', updateMousePosition);
+      window.removeEventListener('mouseover', handleMouseOver);
+    };
+  }, [cursorX, cursorY]);
+
+  return (
+    <motion.div
+      className="fixed top-0 left-0 border border-[#ea580c] rounded-full pointer-events-none z-[100] hidden md:flex items-center justify-center bg-white/5 backdrop-blur-sm"
+      style={{ 
+        x: cursorXSpring,
+        y: cursorYSpring,
+        translateX: '-50%',
+        translateY: '-50%'
+      }}
+      animate={{
+        width: isHovering ? 80 : 20,
+        height: isHovering ? 80 : 20,
+        backgroundColor: isHovering ? 'rgba(234,88,12,0.1)' : 'rgba(255,255,255,0.05)'
+      }}
+      transition={{ type: "tween", ease: "easeOut", duration: 0.2 }}
+    >
+      <AnimatePresence>
+        {isHovering && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0 }} 
+            animate={{ opacity: 1, scale: 1 }} 
+            exit={{ opacity: 0, scale: 0 }}
+            className="w-2 h-2 bg-[#ea580c] rounded-full"
+          />
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};
+
+const RevealText = ({ children, delay = 0 }) => {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, margin: "-10%" });
+  
+  return (
+    <div ref={ref} className="overflow-hidden">
+      <motion.div
+        initial={{ y: "100%", rotate: 2 }}
+        animate={isInView ? { y: 0, rotate: 0 } : { y: "100%", rotate: 2 }}
+        transition={{ duration: 1, ease: premiumEase, delay }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+};
+
+const ScrollHighlightText = ({ text }) => {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start 80%", "end 50%"]
+  });
+
+  const words = text.split(" ");
+
+  return (
+    <p ref={ref} className="flex flex-wrap gap-x-2 text-xl md:text-3xl font-medium leading-relaxed text-neutral-600">
+      {words.map((word, i) => {
+        const start = i / words.length;
+        const end = start + (1 / words.length);
+        const opacity = useTransform(scrollYProgress, [start, end], [0.2, 1]);
+        const color = useTransform(scrollYProgress, [start, end], ["#525252", "#ffffff"]);
+        return (
+          <motion.span key={i} style={{ opacity, color }} className="will-change-opacity inline-block">
+            {word}
+          </motion.span>
+        );
+      })}
+    </p>
+  );
+};
+
+const ParallaxImage = ({ src, alt, className }) => {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"]
+  });
+  const y = useTransform(scrollYProgress, [0, 1], ["-10%", "10%"]);
+
+  return (
+    <div ref={ref} className={`overflow-hidden ${className}`}>
+      <motion.img 
+        style={{ y, scale: 1.15 }}
+        src={src} 
+        alt={alt} 
+        className="w-full h-full object-cover will-change-transform"
+      />
+    </div>
+  );
+};
+
+// --- Navbar ---
+
+const Navbar = () => (
+  <motion.nav 
+    initial={{ y: -100, opacity: 0 }}
+    animate={{ y: 0, opacity: 1 }}
+    transition={{ duration: 1.5, ease: premiumEase, delay: 1.2 }}
+    className="fixed top-0 left-0 right-0 z-40 flex justify-between items-center px-6 py-6 md:px-12 text-white bg-gradient-to-b from-[#0a0a0a]/80 to-transparent backdrop-blur-sm"
+  >
+    <div className="text-2xl md:text-3xl tracking-wide uppercase font-heading text-white hover-trigger cursor-pointer">
+      VIKAS<span className="text-[#ea580c]">.</span>
+    </div>
+    <div className="hidden md:flex gap-10 text-xs font-bold tracking-[0.2em] uppercase">
+      {['Work', 'About', 'Process', 'Services'].map((item, idx) => {
+        const links = ['#work', '#about', '#process', '#services'];
+        return (
+          <a key={item} href={links[idx]} className="relative group overflow-hidden hover-trigger">
+            <span className="block group-hover:-translate-y-full transition-transform duration-700 ease-[0.16,1,0.3,1]">{item}</span>
+            <span className="block absolute inset-0 translate-y-full text-[#ea580c] group-hover:translate-y-0 transition-transform duration-700 ease-[0.16,1,0.3,1]">{item}</span>
+          </a>
+        )
+      })}
+    </div>
+    <button className="hidden md:block px-8 py-3 border border-white/20 rounded-full text-xs font-bold hover:bg-white hover:text-black transition-colors duration-500 uppercase tracking-widest hover-trigger">
+      Let's Talk
+    </button>
+  </motion.nav>
+);
+
+// --- Sections ---
+
+const Hero = () => {
+  const { scrollY } = useScroll();
+  const yParallax = useTransform(scrollY, [0, 1000], [0, 200]);
+  const opacityFade = useTransform(scrollY, [0, 600], [1, 0]);
+
+  return (
+    <section className="relative min-h-[110vh] w-full flex flex-col pt-32 pb-20 overflow-hidden bg-[#0a0a0a]">
+      <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[70vw] h-[70vw] bg-[#ea580c]/[0.03] rounded-full blur-[100px] pointer-events-none" />
+      
+      <motion.div 
+        style={{ y: yParallax, opacity: opacityFade }} 
+        className="container mx-auto px-6 md:px-12 relative z-10 w-full flex flex-col justify-center flex-grow"
+      >
+        <div className="w-full max-w-[1400px] mx-auto">
+          
+          <div className="relative w-full">
+            <motion.h1 
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.5, ease: cinematicEase, delay: 1.2 }}
+              className="text-[17vw] leading-[0.8] font-heading text-[#d4d4d4] uppercase tracking-tighter"
+            >
+              PORTFOLIO
+            </motion.h1>
+            <motion.div 
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 1, ease: premiumEase, delay: 1.8 }}
+              className="absolute top-[5%] right-[2%] md:right-[5%] bg-[#ea580c] text-black text-[10px] md:text-sm font-bold px-4 py-1 md:px-6 md:py-2 rounded-full tracking-widest"
+            >
+              2026
+            </motion.div>
+          </div>
+
+          <motion.div 
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: "100%", opacity: 1 }}
+            transition={{ duration: 1.5, ease: premiumEase, delay: 1.6 }}
+            className="flex items-center justify-between text-[10px] md:text-xs text-neutral-500 uppercase tracking-[0.2em] mt-6"
+          >
+            <span className="whitespace-nowrap">Video Editor</span>
+            <div className="flex-1 h-[1px] bg-neutral-800 mx-4 md:mx-8"></div>
+            <span className="whitespace-nowrap">Vikas</span>
+          </motion.div>
+        </div>
+
+        <motion.div 
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.2, ease: premiumEase, delay: 2 }}
+          className="w-full max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 mt-20 md:mt-32"
+        >
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="text-[#ea580c] font-bold text-sm md:text-base tracking-widest uppercase">Vikas</h3>
+              <p className="text-neutral-400 text-sm md:text-base">Pro Video Editor</p>
+            </div>
+            <p className="text-neutral-500 text-sm max-w-sm leading-relaxed mt-4 font-medium">
+              This portfolio showcases some of my best video editing projects and cinematic work. We don't just edit videos; we engineer emotions and retain attention frame by frame.
+            </p>
+          </div>
+          
+          <div className="flex flex-col justify-end text-left md:text-right text-xs md:text-sm text-neutral-600 gap-2 tracking-wide">
+            <p>Animations set by Framer Motion</p>
+            <p>Typography by Google Fonts</p>
+            <p>Designed with Intent</p>
+            <p className="mt-4">Copyright © 2026 Vikas</p>
+          </div>
+        </motion.div>
+      </motion.div>
+    </section>
+  );
+};
+
+const SteadyMarquee = () => {
+  return (
+    <div className="bg-[#ea580c] py-5 overflow-hidden flex whitespace-nowrap -rotate-2 scale-110 relative z-30 border-y border-black/20">
+      <motion.div 
+        animate={{ x: [0, -1000] }}
+        transition={{ repeat: Infinity, duration: 20, ease: "linear" }}
+        className="flex gap-10 items-center text-black font-heading text-4xl md:text-6xl uppercase tracking-widest"
+      >
+        <span>• YOUTUBE RETENTION</span>
+        <span>• CINEMATIC LOOK</span>
+        <span>• PERFECT PACING</span>
+        <span>• SOUND DESIGN</span>
+        <span>• COLOR GRADING</span>
+        <span>• YOUTUBE RETENTION</span>
+        <span>• CINEMATIC LOOK</span>
+        <span>• PERFECT PACING</span>
+        <span>• SOUND DESIGN</span>
+        <span>• COLOR GRADING</span>
+      </motion.div>
+    </div>
+  );
+};
+
+const ScrollExpandingVideo = () => {
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start end", "center center"]
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 50, damping: 20, restDelta: 0.001 });
+
+  const scale = useTransform(smoothProgress, [0, 1], [0.8, 1]);
+  const borderRadius = useTransform(smoothProgress, [0, 1], ["60px", "0px"]);
+  const overlayOpacity = useTransform(smoothProgress, [0, 1], [0.8, 0]); 
+  
+  const textOpacity = useTransform(smoothProgress, [0.3, 1], [0, 0.5]);
+  const textY = useTransform(smoothProgress, [0, 1], [100, -30]);
+
+  return (
+    <section ref={containerRef} className="h-[130vh] w-full bg-[#0a0a0a] flex items-center justify-center relative py-20 overflow-hidden">
+      
+      <motion.div 
+        style={{ y: textY, opacity: textOpacity }}
+        className="absolute top-20 left-0 w-full text-center z-0 pointer-events-none"
+      >
+        <h2 className="text-[20vw] font-heading tracking-widest text-white uppercase whitespace-nowrap stroke-text">SHOWREEL</h2>
+      </motion.div>
+
+      <motion.div 
+        style={{ scale, borderRadius }}
+        className="relative w-full h-[80vh] md:h-full max-w-[1800px] overflow-hidden group hover-trigger cursor-none will-change-transform shadow-[0_0_100px_rgba(0,0,0,1)] z-10"
+      >
+        <motion.div style={{ opacity: overlayOpacity }} className="absolute inset-0 bg-[#0a0a0a] z-15 pointer-events-none" />
+        <div className="absolute inset-0 bg-black/40 z-10 transition-opacity duration-1000 group-hover:bg-black/10" />
+        
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-24 h-24 md:w-32 md:h-32 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center border border-white/20 transition-transform duration-700 ease-[0.16,1,0.3,1] group-hover:scale-125 group-hover:bg-[#ea580c]">
+          <Play className="w-10 h-10 md:w-12 md:h-12 text-white fill-white ml-2" />
+        </div>
+
+        <div className="absolute bottom-0 left-0 w-full p-8 md:p-16 z-20 bg-gradient-to-t from-black/90 via-black/40 to-transparent flex flex-col md:flex-row justify-between items-end">
+            <div>
+                <h3 className="text-4xl md:text-7xl font-heading text-white uppercase tracking-wider mb-2">
+                  The Showreel.
+                </h3>
+                <p className="text-[#ea580c] font-bold tracking-[0.2em] uppercase text-sm">Pacing. Story. Retention.</p>
+            </div>
+            <div className="hidden md:flex gap-16 text-center">
+                <div>
+                    <div className="text-5xl font-heading tracking-wide text-white">5M+</div>
+                    <div className="text-xs text-neutral-400 tracking-[0.2em] uppercase mt-2">Views Generated</div>
+                </div>
+            </div>
+        </div>
+
+        <img 
+          src="https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?q=80&w=2564&auto=format&fit=crop"
+          alt="Showreel"
+          className="w-full h-full object-cover transform scale-105 group-hover:scale-100 transition-transform duration-[2s] ease-out"
+        />
+      </motion.div>
+    </section>
+  );
+};
+
+const About = () => {
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start end", "end start"]
+  });
+
+  // FIX: Added a spring to make the background text incredibly smooth
+  const smoothScroll = useSpring(scrollYProgress, { stiffness: 40, damping: 15, restDelta: 0.001 });
+
+  // FIX: Increased the range from ["0%", "-30%"] to ["20%", "-150%"] so it moves MUCH faster
+  const textX = useTransform(smoothScroll, [0, 1], ["20%", "-150%"]);
+  const imageY = useTransform(smoothScroll, [0, 1], [100, -100]);
+  
+  // FIX: Better fade-in and fade-out for the background HELLO text
+  const helloOpacity = useTransform(smoothScroll, [0, 0.3, 0.7, 1], [0, 0.08, 0.08, 0]);
+
+  return (
+    <section id="about" ref={containerRef} className="py-32 md:py-48 bg-[#0a0a0a] text-white relative border-t border-neutral-900 overflow-hidden">
+      
+      {/* Background HELLO text now moves extremely fast and smoothly */}
+      <motion.div 
+        style={{ x: textX, opacity: helloOpacity }} 
+        className="absolute top-20 left-0 whitespace-nowrap pointer-events-none z-0 flex items-center w-full will-change-transform"
+      >
+        <h2 
+          className="text-[30vw] font-heading leading-none text-white tracking-widest select-none"
+          style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)' }}
+        >
+          HELLO HELLO HELLO HELLO
+        </h2>
+      </motion.div>
+
+      <div className="container mx-auto px-6 md:px-12 max-w-[1400px] relative z-10">
+        <div className="flex flex-col lg:flex-row items-center gap-16 md:gap-24">
+          
+          <motion.div 
+            style={{ y: imageY }} 
+            className="w-full lg:w-1/2 relative will-change-transform"
+          >
+            <div className="absolute inset-0 bg-[#ea580c] blur-[120px] opacity-20 rounded-full" />
+            
+            <div className="relative aspect-[4/5] rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.8)] z-10">
+              <ParallaxImage 
+                // FIX: Updated to the new image link provided
+                src="https://iili.io/q9hpK7V.jpg" 
+                alt="Vikas" 
+                className="w-full h-full grayscale hover:grayscale-0 transition-all duration-700"
+              />
+            </div>
+            
+          </motion.div>
+
+          <div className="w-full lg:w-1/2 flex flex-col justify-center z-10">
+            <RevealText>
+              <h2 className="text-6xl md:text-[6rem] font-heading leading-[0.9] text-white tracking-wider uppercase mb-10">
+                MY NAME IS <br/><span className="text-[#ea580c]">VIKAS</span>.
+              </h2>
+            </RevealText>
+            
+            <div className="space-y-6 text-lg md:text-xl text-neutral-400 font-medium border-l-2 border-[#ea580c]/30 pl-6 md:pl-8 py-2">
+              <RevealText delay={0.1}>
+                <p>People in the industry call me the edit master. I am a Video Editor based in India. I have been working as a freelance video editor for about 5 years, elevating content for top creators and brands to the next level.</p>
+              </RevealText>
+              <RevealText delay={0.2}>
+                <p>I take ordinary raw footage and breathe life into it, ensuring viewers cannot take their eyes off the screen. My expertise lies in pacing, storytelling, and creating attention-holding visuals.</p>
+              </RevealText>
+              <RevealText delay={0.3}>
+                <p className="text-white italic">
+                  "Every frame tells a story on its own."
+                </p>
+              </RevealText>
+            </div>
+
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 1 }}
+              viewport={{ once: true }}
+              className="flex flex-wrap gap-4 mt-12"
+            >
+              <span className="bg-[#0f0f0f] border border-neutral-800 text-white hover:border-[#ea580c] hover:bg-[#ea580c] hover:text-black font-bold px-8 py-4 rounded-full text-xs transition-all duration-300 cursor-pointer tracking-wider uppercase hover-trigger shadow-lg">
+                vikas.edits@gmail.com
+              </span>
+              <span className="bg-[#0f0f0f] border border-neutral-800 text-white hover:border-[#ea580c] hover:bg-[#ea580c] hover:text-black font-bold px-8 py-4 rounded-full text-xs transition-all duration-300 cursor-pointer tracking-wider uppercase hover-trigger shadow-lg">
+                @vikas_edits
+              </span>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const Process = () => {
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start center", "end center"]
+  });
+
+  const height = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+
+  const steps = [
+    { title: "The Blueprint", desc: "Understanding the raw footage and setting the narrative framework." },
+    { title: "Rhythm & Pacing", desc: "Cutting the dead space and establishing a solid, engaging flow." },
+    { title: "Visual Engineering", desc: "The magic of VFX, motion graphics, and cinematic color grading." },
+    { title: "Sonic Immersion", desc: "Breathing life into the video with SFX, ambient sound, and music." }
+  ];
+
+  return (
+    <section id="process" className="py-40 bg-[#0a0a0a] border-t border-neutral-900 relative">
+      <div className="container mx-auto px-6 max-w-[1000px]">
+        <div className="text-center mb-24">
+          <RevealText>
+            <h2 className="text-5xl md:text-7xl font-heading text-white uppercase tracking-wider">The <span className="text-[#ea580c]">Process</span></h2>
+          </RevealText>
+          <RevealText delay={0.2}>
+             <p className="text-neutral-400 mt-4 tracking-widest uppercase text-xs font-bold">How the magic happens</p>
+          </RevealText>
+        </div>
+
+        <div ref={containerRef} className="relative">
+          <div className="absolute left-[15px] md:left-1/2 top-0 bottom-0 w-[2px] bg-neutral-900 -translate-x-1/2">
+            <motion.div style={{ height }} className="w-full bg-[#ea580c]" />
+          </div>
+
+          {steps.map((step, idx) => (
+            <div key={idx} className={`relative flex flex-col md:flex-row items-center justify-between mb-24 w-full ${idx % 2 === 0 ? 'md:flex-row-reverse' : ''}`}>
+              
+              <div className="absolute left-0 md:left-1/2 -translate-x-1/2 w-8 h-8 bg-[#0a0a0a] border-2 border-[#ea580c] rounded-full z-10 flex items-center justify-center">
+                <div className="w-2 h-2 bg-[#ea580c] rounded-full" />
+              </div>
+
+              <motion.div 
+                initial={{ opacity: 0, x: idx % 2 === 0 ? 50 : -50 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-20%" }}
+                transition={{ duration: 0.8, ease: premiumEase }}
+                className="w-full md:w-[45%] pl-12 md:pl-0"
+              >
+                <div className="p-8 bg-[#0f0f0f] border border-neutral-800 rounded-xl hover:border-[#ea580c]/50 transition-colors">
+                  <div className="text-[#ea580c] font-heading text-2xl mb-2 opacity-50">0{idx + 1}</div>
+                  <h3 className="text-2xl font-bold text-white mb-2 uppercase tracking-wide">{step.title}</h3>
+                  <p className="text-neutral-400 text-sm leading-relaxed">{step.desc}</p>
+                </div>
+              </motion.div>
+              
+              <div className="hidden md:block w-[45%]" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const StackingCard = ({ proj, index, progress, range, targetScale }) => {
+  const scale = useTransform(progress, range, [1, targetScale]);
+  const opacity = useTransform(progress, range, [1, 0.3]);
+  const rotateX = useTransform(progress, range, [0, 8]); 
+  
+  const filter = useTransform(progress, range, ["blur(0px)", "blur(8px)"]);
+
+  return (
+    <div className="sticky top-0 flex justify-center items-center h-screen w-full origin-top" style={{ perspective: "1000px" }}>
+      <motion.div 
+        style={{ 
+          scale, 
+          opacity, 
+          rotateX,
+          filter,
+          top: `calc(10vh + ${index * 30}px)` 
+        }} 
+        className="group relative w-[90vw] md:w-[75vw] h-[60vh] md:h-[75vh] overflow-hidden rounded-2xl hover-trigger cursor-none shadow-[0_-10px_40px_rgba(0,0,0,0.8)] border border-white/5 will-change-transform"
+      >
+        <img 
+          src={proj.img} 
+          alt={proj.title} 
+          className="absolute inset-0 w-full h-full object-cover transform scale-110 group-hover:scale-100 transition-transform duration-[1.5s] ease-out"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/10 opacity-80 group-hover:opacity-100 transition-opacity duration-700" />
+        
+        <div className="absolute bottom-10 left-6 md:bottom-16 md:left-16 overflow-hidden">
+            <div className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-500 ease-out">
+                <p className="text-[#ea580c] font-bold tracking-[0.3em] uppercase text-xs md:text-sm mb-2">{proj.cat}</p>
+                <h3 className="text-5xl md:text-7xl font-heading tracking-wider text-white uppercase">{proj.title}</h3>
+            </div>
+        </div>
+        
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-500 ease-out transform scale-50 group-hover:scale-100 w-24 h-24 bg-[#ea580c] rounded-full flex items-center justify-center shadow-[0_0_50px_rgba(234,88,12,0.5)]">
+            <span className="text-black font-black uppercase tracking-[0.2em] text-xs text-center leading-tight">View<br/>Project</span>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+const StackedWorkGallery = () => {
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start start", "end end"]
+  });
+
+  const projects = [
+    { title: "Nike Speed", cat: "Brand Commercial", img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=2000&auto=format&fit=crop" },
+    { title: "Cyber Strike", cat: "Gaming Montage", img: "https://images.unsplash.com/photo-1552820728-8b83bb6b773f?q=80&w=2000&auto=format&fit=crop" },
+    { title: "Neon City", cat: "Documentary", img: "https://images.unsplash.com/photo-1514337856429-166245089304?q=80&w=2000&auto=format&fit=crop" },
+    { title: "Tokyo Drift", cat: "Travel Vlog", img: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?q=80&w=2000&auto=format&fit=crop" },
+  ];
+
+  return (
+    <section id="work" ref={containerRef} className="bg-[#0a0a0a] border-t border-neutral-900 relative" style={{ height: `${projects.length * 100 + 50}vh` }}>
+      <div className="absolute top-20 left-0 w-full text-center pointer-events-none z-10">
+          <RevealText>
+             <h2 className="text-6xl md:text-[8rem] font-heading tracking-wider text-white leading-none uppercase">
+                 SELECTED <br/> <span className="text-[#ea580c]">WORKS</span>
+             </h2>
+          </RevealText>
+          <p className="text-neutral-400 mt-4 text-lg font-medium tracking-wide">
+             Scroll down to explore.
+          </p>
+      </div>
+
+      <div className="sticky top-0 pt-20">
+        {projects.map((proj, i) => {
+          const targetScale = 1 - ((projects.length - i) * 0.05);
+          const start = i / projects.length;
+          const end = (i + 1) / projects.length;
+
+          return (
+            <StackingCard 
+              key={i} 
+              index={i} 
+              proj={proj} 
+              progress={scrollYProgress} 
+              range={[start, end]} 
+              targetScale={targetScale} 
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+// FIX: Client reviews reverted to the smooth, standard marquee version.
+const Testimonials = () => {
+  return (
+    <section className="py-40 bg-[#0a0a0a] border-t border-neutral-900 overflow-hidden relative z-20">
+      <div className="container mx-auto px-6 text-center mb-20">
+        <RevealText>
+           <h2 className="text-5xl md:text-7xl font-heading tracking-wider text-white uppercase">Client <span className="text-[#ea580c]">Reviews</span></h2>
+        </RevealText>
+      </div>
+
+      <div className="relative w-full flex overflow-hidden">
+        <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-[#0a0a0a] to-transparent z-10 pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-[#0a0a0a] to-transparent z-10 pointer-events-none" />
+
+        <motion.div 
+          animate={{ x: [0, -2000] }}
+          transition={{ repeat: Infinity, duration: 30, ease: "linear" }}
+          className="flex gap-8 px-4"
+        >
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="w-[450px] flex-shrink-0 bg-[#0f0f0f] p-10 rounded-2xl border border-neutral-800">
+               <div className="flex gap-1 mb-6 text-[#ea580c]">
+                 <Star size={16} fill="#ea580c" />
+                 <Star size={16} fill="#ea580c" />
+                 <Star size={16} fill="#ea580c" />
+                 <Star size={16} fill="#ea580c" />
+                 <Star size={16} fill="#ea580c" />
+               </div>
+               <p className="text-neutral-300 text-lg font-medium leading-relaxed mb-8">
+                 "Vikas's edits increased our channel's retention by 40%. The pacing is phenomenal, he delivered exactly what we needed to scale."
+               </p>
+               <div className="flex items-center gap-4">
+                 <div className="w-12 h-12 bg-neutral-800 rounded-full" />
+                 <div>
+                   <h4 className="text-white font-bold tracking-wide">Creator Name</h4>
+                   <p className="text-neutral-500 text-xs uppercase tracking-widest">YouTube Channel</p>
+                 </div>
+               </div>
+            </div>
+          ))}
+        </motion.div>
+      </div>
+    </section>
+  )
+}
+
+const FAQs = () => {
+  const [activeId, setActiveId] = useState(null);
+
+  const faqs = [
+    { q: "How long does a typical project take?", a: "Turnaround times vary based on the project scope. A standard YouTube video usually takes 2-4 days, while commercial projects can take 1-2 weeks." },
+    { q: "What software do you use?", a: "My primary suite includes Premiere Pro for cutting, After Effects for motion graphics, and DaVinci Resolve for professional color grading." },
+    { q: "Do you provide source files?", a: "Yes, source files can be provided upon request, usually as an add-on to the main editing package." },
+    { q: "How many revisions do I get?", a: "Every project includes 2 rounds of revisions to ensure the final product perfectly aligns with your vision." }
+  ];
+
+  return (
+    <section className="py-40 bg-[#0a0a0a] border-t border-neutral-900">
+      <div className="container mx-auto px-6 max-w-[800px]">
+        <div className="text-center mb-20">
+          <RevealText>
+             <h2 className="text-5xl md:text-6xl font-heading tracking-wider text-white uppercase">FAQ<span className="text-[#ea580c]">S</span></h2>
+          </RevealText>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {faqs.map((faq, idx) => (
+            <div 
+              key={idx} 
+              className="border-b border-neutral-800 pb-4 overflow-hidden"
+            >
+              <button 
+                onClick={() => setActiveId(activeId === idx ? null : idx)}
+                className="w-full flex justify-between items-center py-4 text-left hover-trigger"
+              >
+                <h3 className={`text-lg md:text-xl font-bold transition-colors duration-300 ${activeId === idx ? 'text-[#ea580c]' : 'text-white'}`}>
+                  {faq.q}
+                </h3>
+                <div className="text-neutral-500 transition-transform duration-300" style={{ transform: activeId === idx ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                  {activeId === idx ? <Minus /> : <Plus />}
+                </div>
+              </button>
+              
+              <AnimatePresence>
+                {activeId === idx && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.4, ease: premiumEase }}
+                  >
+                    <p className="text-neutral-400 pb-6 pr-10">{faq.a}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const Footer = () => {
+  return (
+    <footer className="fixed bottom-0 left-0 w-full h-[80vh] md:h-[90vh] bg-[#020000] text-white z-0 flex flex-col justify-between pt-24 pb-10 px-6 md:px-12 overflow-hidden border-t border-[#ea580c]/10">
+        
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[150vw] md:w-[100vw] h-[100vw] bg-[#ea580c]/[0.05] rounded-full blur-[150px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-full h-[60vh] bg-gradient-to-t from-[#c23300]/10 to-transparent pointer-events-none" />
+
+        <div className="container mx-auto flex flex-col items-center text-center relative z-10">
+            <p className="font-bold tracking-[0.3em] uppercase mb-4 text-[#ea580c]">Next Step?</p>
+            <h2 className="text-[12vw] leading-none font-heading tracking-wider uppercase mb-8 text-white drop-shadow-[0_0_50px_rgba(234,88,12,0.5)]">
+                LET'S TALK
+            </h2>
+            <p className="text-xl md:text-2xl font-bold max-w-2xl mb-12 text-white/60 tracking-wide">
+                Ready to take your content to the next level? Let's begin the journey.
+            </p>
+            <button className="group relative px-10 py-5 bg-[#ea580c] text-black rounded-full overflow-hidden hover-trigger magnetic-btn border border-white/5 shadow-[0_0_40px_rgba(234,88,12,0.4)]">
+                <div className="absolute inset-0 w-full h-full bg-white transform translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[0.16,1,0.3,1] z-0" />
+                <span className="relative z-10 font-bold uppercase tracking-widest text-sm transition-colors duration-500 flex items-center gap-3">
+                    Start a Project <ArrowUpRight className="w-5 h-5" />
+                </span>
+            </button>
+        </div>
+
+        <div className="container mx-auto flex flex-col md:flex-row justify-between items-end border-t border-[#ea580c]/20 pt-8 mt-auto relative z-10">
+            <div className="mb-6 md:mb-0 text-center md:text-left">
+                <p className="font-heading text-5xl tracking-widest uppercase text-white drop-shadow-[0_0_15px_rgba(234,88,12,0.3)]">VIKAS.</p>
+                <p className="font-bold text-white/40 mt-1 uppercase text-xs tracking-[0.2em]">Visual Engineer © 2026</p>
+            </div>
+            
+            <div className="flex gap-8 font-bold uppercase tracking-[0.2em] text-xs">
+                <a href="#" className="hover:text-[#ea580c] text-white/60 transition-colors duration-300">Instagram</a>
+                <a href="#" className="hover:text-[#ea580c] text-white/60 transition-colors duration-300">Twitter</a>
+                <a href="#" className="hover:text-[#ea580c] text-white/60 transition-colors duration-300">YouTube</a>
+            </div>
+        </div>
+    </footer>
+  );
+};
+
+// --- Main App Entry ---
+
+const App = () => {
+  return (
+    <div className="bg-[#0a0a0a] text-white selection:bg-[#ea580c] selection:text-white font-sans overflow-x-hidden">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@300;400;500;700;800&display=swap');
+        
+        .font-heading { 
+            font-family: 'Anton', sans-serif; 
+            letter-spacing: 0.02em; 
+            font-weight: 400; 
+        }
+        .font-sans { 
+            font-family: 'Manrope', sans-serif; 
+        }
+
+        .tracking-tighter {
+            letter-spacing: -0.05em !important;
+        }
+
+        .stroke-text {
+            -webkit-text-stroke: 1.5px rgba(255,255,255,0.15);
+            color: transparent;
+        }
+
+        @media (min-width: 768px) {
+            body { cursor: none; }
+            a, button, .hover-trigger { cursor: none; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
+      `}</style>
+
+      <Preloader />
+      <NoiseOverlay />
+      <CustomCursor />
+      
+      <div className="relative z-10 bg-[#0a0a0a] mb-[80vh] md:mb-[90vh] shadow-[0_30px_60px_rgba(0,0,0,1)]">
+        <Navbar />
+        <main>
+            <Hero />
+            <SteadyMarquee />
+            <ScrollExpandingVideo />
+            <About />
+            <Process />
+            <StackedWorkGallery />
+            <Testimonials />
+            <FAQs />
+        </main>
+      </div>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default App;
